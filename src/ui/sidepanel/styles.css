@@ -17,7 +17,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -46,7 +47,8 @@ button.wide {
   width: 100%;
 }
 
-input {
+input,
+select {
   width: 100%;
   border: 1px solid #c7ccd6;
   border-radius: 7px;
@@ -67,6 +69,20 @@ input {
   margin: 0;
   font-size: 20px;
   line-height: 1.2;
+}
+
+.header {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  align-items: start;
+  gap: 12px;
+}
+
+.language {
+  display: grid;
+  gap: 4px;
+  color: #5e6673;
+  font-size: 12px;
 }
 
 .header p {
@@ -115,13 +131,20 @@ input {
 }
 
 .error,
-.warnings {
+.warnings,
+.notice {
   border: 1px solid #e1b5b5;
   background: #fff0f0;
   color: #8a1f1f;
   border-radius: 8px;
   padding: 10px;
   font-size: 13px;
+}
+
+.notice {
+  border-color: #a8d5b4;
+  background: #eefaf1;
+  color: #17612b;
 }
 
 .warnings {
@@ -137,6 +160,49 @@ input {
 .results {
   display: grid;
   gap: 12px;
+}
+
+.progressPanel,
+.diagnostics {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #d9dde5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.progressPanel p {
+  margin: 0;
+  color: #5e6673;
+  font-size: 13px;
+}
+
+.progressTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e6e9ef;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: #1167d8;
+  transition: width 160ms ease;
+}
+
+.diagnostics h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.statusGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  color: #5e6673;
+  font-size: 12px;
 }
 
 .summary {
@@ -163,7 +229,7 @@ input {
 
 .groupHeader {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -175,6 +241,7 @@ input {
 }
 
 .groupHeader span:last-child {
+  grid-column: 2;
   color: #5e6673;
   font-size: 12px;
 }
@@ -195,6 +262,7 @@ ul {
 
 li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px;
   min-width: 0;
 }
@@ -211,8 +279,24 @@ li span {
 }
 
 li small {
+  grid-column: 1;
   color: #6f7785;
   font-size: 11px;
+}
+
+.textButton {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 28px;
+  align-self: center;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.empty {
+  margin: 0;
+  color: #5e6673;
+  font-size: 13px;
 }
 
 .colorDot {
@@ -262,8 +346,11 @@ li small {
 
   button,
   input,
+  select,
   .settings,
-  .group {
+  .group,
+  .progressPanel,
+  .diagnostics {
     background: #20242c;
     color: #f2f4f8;
     border-color: #3a414d;
@@ -273,7 +360,15 @@ li small {
   .summary,
   .rationale,
   li small,
-  .groupHeader span:last-child {
+  .groupHeader span:last-child,
+  .progressPanel p,
+  .statusGrid,
+  .empty,
+  .language {
     color: #a7afbd;
+  }
+
+  .progressTrack {
+    background: #343b47;
   }
 }

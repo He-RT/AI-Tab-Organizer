@@ -1,4 +1,16 @@
 export type ExtractionStatus = "full" | "fallback" | "blocked" | "error";
+export type Locale = "en" | "zh";
+export type ProviderPreset = "deepseek" | "openai" | "custom";
+export type ScanPhase =
+  | "idle"
+  | "settings"
+  | "tabs"
+  | "extracting"
+  | "classifying"
+  | "validating"
+  | "complete"
+  | "cancelled"
+  | "error";
 
 export type TabGroupColor =
   | "grey"
@@ -51,6 +63,8 @@ export type UndoSnapshot = {
 };
 
 export type ExtensionSettings = {
+  locale: Locale;
+  providerPreset: ProviderPreset;
   apiEndpoint: string;
   apiKey: string;
   model: string;
@@ -62,4 +76,22 @@ export type ExtensionSettings = {
 export type ScanResult = {
   snapshots: TabSemanticSnapshot[];
   plan: GroupingPlan;
+};
+
+export type ScanProgress = {
+  phase: ScanPhase;
+  message?: string;
+  totalTabs: number;
+  eligibleTabs: number;
+  completedTabs: number;
+  elapsedMs: number;
+};
+
+export type ConnectionTestResult = {
+  ok: boolean;
+  endpoint: string;
+  model: string;
+  latencyMs?: number;
+  errorType?: "auth" | "model" | "endpoint" | "timeout" | "network" | "unknown";
+  message: string;
 };

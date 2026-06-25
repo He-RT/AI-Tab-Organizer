@@ -1,4 +1,5 @@
 import type {
+  ConnectionTestResult,
   ExtensionSettings,
   GroupingPlan,
   SuggestedGroup,
@@ -34,7 +35,8 @@ type RawPlan = {
 
 export async function classifyTabs(
   snapshots: TabSemanticSnapshot[],
-  settings: ExtensionSettings
+  settings: ExtensionSettings,
+  signal?: AbortSignal
 ): Promise<GroupingPlan> {
   if (snapshots.length < 2) {
     return {
@@ -50,7 +52,12 @@ export async function classifyTabs(
     ]);
   }
 
-  const responseText = await callChatCompletions(snapshots, settings);
+  const responseText = await callChatCompletions(
+    snapshots,
+    settings,
+    createPrompt(snapshots),
+    signal
+  );
   return parseAndValidatePlan(responseText, snapshots);
 }
 
@@ -83,10 +90,14 @@ function createPrompt(snapshots: TabSemanticSnapshot[]): string {
 
 async function callChatCompletions(
   snapshots: TabSemanticSnapshot[],
-  settings: ExtensionSettings
+  settings: ExtensionSettings,
+  prompt: string,
+  externalSignal?: AbortSignal
 ): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 45_000);
+  const abortHandler = () => controller.abort();
+  externalSignal?.addEventListener("abort", abortHandler, { once: true });
 
   let response: Response;
   try {
@@ -104,7 +115,7 @@ async function callChatCompletions(
             content:
               "You are a precise browser tab clustering engine. Output strict JSON only."
           },
-          { role: "user", content: createPrompt(snapshots) }
+          { role: "user", content: prompt }
         ],
         temperature: 0.2
       }),
@@ -118,6 +129,7 @@ async function callChatCompletions(
     throw error;
   } finally {
     clearTimeout(timeoutId);
+    externalSignal?.removeEventListener("abort", abortHandler);
   }
 
   if (!response.ok) {
@@ -131,6 +143,66 @@ async function callChatCompletions(
   }
 
   return content;
+}
+
+export async function testChatConnection(
+  settings: ExtensionSettings
+): Promise<ConnectionTestResult> {
+  const startedAt = Date.now();
+  const endpoint = normalizeChatCompletionsEndpoint(settings.apiEndpoint);
+
+  if (!settings.apiKey.trim()) {
+    return {
+      ok: false,
+      endpoint,
+      model: settings.model,
+      errorType: "auth",
+      message: "Missing API key."
+    };
+  }
+
+  try {
+    const content = await callChatCompletions(
+      [],
+      settings,
+      "Return only OK.",
+      undefined
+    );
+
+    return {
+      ok: true,
+      endpoint,
+      model: settings.model,
+      latencyMs: Date.now() - startedAt,
+      message: content.trim().slice(0, 80) || "OK"
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      endpoint,
+      model: settings.model,
+      latencyMs: Date.now() - startedAt,
+      errorType: classifyConnectionError(message),
+      message
+    };
+  }
+}
+
+function classifyConnectionError(
+  message: string
+): ConnectionTestResult["errorType"] {
+  const lower = message.toLowerCase();
+  if (lower.includes("401") || lower.includes("403") || lower.includes("api key")) {
+    return "auth";
+  }
+  if (lower.includes("404") || lower.includes("endpoint")) return "endpoint";
+  if (lower.includes("400") || lower.includes("model")) return "model";
+  if (lower.includes("timeout") || lower.includes("aborted")) return "timeout";
+  if (lower.includes("failed to fetch") || lower.includes("network")) {
+    return "network";
+  }
+  return "unknown";
 }
 
 export function normalizeChatCompletionsEndpoint(endpoint: string): string {

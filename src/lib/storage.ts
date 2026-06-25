@@ -5,9 +5,11 @@ const SETTINGS_KEY = "settings";
 const UNDO_KEY = "lastUndo";
 
 export const defaultSettings: ExtensionSettings = {
-  apiEndpoint: "https://api.openai.com/v1/chat/completions",
+  locale: "zh",
+  providerPreset: "deepseek",
+  apiEndpoint: "https://api.deepseek.com",
   apiKey: "",
-  model: "gpt-4.1-mini",
+  model: "deepseek-v4-flash",
   ignorePinnedTabs: true,
   ignoreGroupedTabs: true,
   titleUrlOnly: false
