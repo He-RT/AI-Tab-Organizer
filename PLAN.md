@@ -161,3 +161,81 @@ type UndoSnapshot = {
 - Undo restores the latest operation as closely as the extension APIs allow.
 - Code builds with TypeScript and Vite.
 - The same build is structurally compatible with Chrome.
+
+## Version 1.1 Plan
+
+Primary goal: make the first version feel debuggable and responsive in real Edge usage. The current workflow waits for scan, extraction, and classification before rendering results; this is technically simple but makes slow LLM calls look like a frozen Scan button.
+
+### 1. Progressive Scan Status
+
+- Split `scan:currentWindow` into observable phases:
+  - Loading settings.
+  - Reading current-window tabs.
+  - Filtering skipped tabs.
+  - Extracting page semantics.
+  - Calling classifier.
+  - Validating recommendations.
+- Send progress events from the service worker to the side panel with counts such as `3 / 18 tabs extracted`.
+- Keep the Scan button disabled while work is active, but show the current phase and elapsed time.
+- Add a cancel button that aborts the active LLM request and stops queued extraction work.
+
+### 2. Better Settings UX
+
+- Add provider presets:
+  - DeepSeek: `https://api.deepseek.com`, `deepseek-v4-flash`.
+  - OpenAI: `https://api.openai.com/v1/chat/completions`, lightweight default model.
+  - Custom OpenAI-compatible endpoint.
+- Normalize base URLs into chat completions endpoints before saving.
+- Add a `Test connection` action that sends a tiny request and reports success, model error, auth error, or network timeout.
+- Store API keys locally only and never include them in exported logs.
+
+### 3. Extraction Diagnostics
+
+- Show how many tabs were extracted with each status:
+  - `full`
+  - `fallback`
+  - `blocked`
+  - `error`
+- Add an expandable raw snapshot preview for development builds.
+- Keep default LLM payload compact by sending no more than 1,200 text characters per tab.
+- Add a title/URL-only scan mode indicator so users understand why page text was not read.
+
+### 4. Real Edge QA Pass
+
+- Load `/dist` as an unpacked extension in Edge.
+- Test with:
+  - 5 normal web pages.
+  - 20+ mixed tabs.
+  - `edge://settings`.
+  - PDF or non-HTML content.
+  - Already grouped tabs.
+  - Pinned tabs.
+- Verify service worker console logs for failed injection, fetch timeout, and grouping errors.
+- Confirm `Undo` behavior after applying multiple groups.
+
+### 5. Group Editing Before Apply
+
+- Allow removing a tab from a suggested group before applying.
+- Allow renaming a suggested group.
+- Allow dropping a whole suggested group.
+- Keep edited plans validated before calling `tabs.group`.
+
+### 6. Implementation Order
+
+1. Add a long-lived `runtime.Port` between side panel and service worker for progress updates.
+2. Introduce `ScanJob` state in the service worker with abort support.
+3. Refactor extraction to report per-tab completion.
+4. Add provider presets and connection testing.
+5. Add diagnostics and raw snapshot preview.
+6. Run Edge manual QA and capture findings in `QA.md`.
+7. Add pre-apply group editing.
+
+### Version 1.1 Acceptance Criteria
+
+- Scan shows visible phase progress within 500 ms.
+- User can cancel an active scan.
+- DeepSeek preset works with `https://api.deepseek.com` and `deepseek-v4-flash`.
+- Connection test clearly distinguishes auth, model, endpoint, and timeout failures.
+- UI shows extraction status counts.
+- User can rename or remove suggested groups before applying.
+- Edge manual QA notes are saved in `QA.md`.
