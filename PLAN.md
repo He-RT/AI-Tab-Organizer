@@ -1,0 +1,163 @@
+# Edge AI Tab Organizer - First Version Plan
+
+## Goal
+
+Build a Microsoft Edge-first Manifest V3 extension that scans the current window, extracts semantic snapshots for open tabs, asks an LLM to recommend topic-based tab groups, shows the recommendations to the user, and applies native Edge tab groups after confirmation. Keep the code portable for later Chrome support by using Chromium extension APIs and avoiding Edge-only features.
+
+## Version 1 Scope
+
+Included:
+
+- Scan tabs in the current window.
+- Extract page semantics from normal web pages.
+- Fall back to title and URL for blocked or unsupported pages.
+- Generate grouping recommendations with an LLM.
+- Let the user review groups before applying them.
+- Create native tab groups with names and colors.
+- Undo the last grouping operation.
+- Settings for ignoring pinned tabs, ignoring already grouped tabs, and title/URL-only mode.
+- Store settings and the latest undo snapshot locally.
+
+Excluded:
+
+- Fully automatic background reorganization.
+- Cross-window organization.
+- User habit learning.
+- Browsing history access.
+- Edge Collections integration.
+- Local model or Chrome Prompt API integration.
+
+## Architecture
+
+```text
+manifest.json
+  MV3 metadata, permissions, side panel, background service worker.
+
+src/background/serviceWorker.ts
+  Handles UI messages, tab inventory, extraction orchestration, LLM calls, group application, and undo.
+
+src/content/extractPageSemantics.ts
+  Browser-page function injected by chrome.scripting.executeScript.
+
+src/ui/sidepanel
+  User workflow: scan, review, apply, undo, settings.
+
+src/lib/browser.ts
+  Chromium extension API wrapper for Edge-first and Chrome-compatible usage.
+
+src/lib/semantic.ts
+  Snapshot types, URL injection checks, cleanup, and extraction helpers.
+
+src/lib/classifier.ts
+  Prompt construction, LLM call, JSON parsing, validation, and normalization.
+
+src/lib/grouping.ts
+  Native tab group creation, naming, coloring, and undo snapshot management.
+
+src/lib/storage.ts
+  Settings and undo persistence.
+
+src/lib/messages.ts
+  Typed message contracts between UI and service worker.
+```
+
+## Permissions
+
+Initial MVP permissions:
+
+```json
+{
+  "permissions": ["tabs", "tabGroups", "scripting", "storage", "sidePanel"],
+  "host_permissions": ["<all_urls>"]
+}
+```
+
+Before store submission, revisit runtime host permissions to reduce install warnings.
+
+## Flow
+
+1. User opens the side panel and clicks Scan.
+2. Service worker queries the current window tabs.
+3. Tabs are filtered based on settings.
+4. Each eligible tab is converted into a `TabSemanticSnapshot`.
+5. Normal `http` and `https` pages receive an injected extractor.
+6. Unsupported pages fall back to title and URL.
+7. The snapshots are sent to the classifier.
+8. The classifier returns a validated `GroupingPlan`.
+9. UI renders recommended groups.
+10. User clicks Apply.
+11. Extension creates native tab groups and updates names and colors.
+12. Undo snapshot is saved.
+13. User may undo the latest applied plan.
+
+## Data Contracts
+
+```ts
+type TabSemanticSnapshot = {
+  tabId: number;
+  windowId: number;
+  groupId: number;
+  pinned: boolean;
+  url: string;
+  domain: string;
+  title: string;
+  metaDescription?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  headings: string[];
+  textSample: string;
+  language?: string;
+  extractionStatus: "full" | "fallback" | "blocked" | "error";
+  extractedAt: number;
+};
+```
+
+```ts
+type SuggestedGroup = {
+  id: string;
+  name: string;
+  color: chrome.tabGroups.ColorEnum;
+  confidence: number;
+  tabIds: number[];
+  rationale?: string;
+};
+```
+
+```ts
+type GroupingPlan = {
+  groups: SuggestedGroup[];
+  ungroupedTabIds: number[];
+  warnings: string[];
+};
+```
+
+```ts
+type UndoSnapshot = {
+  createdGroupIds: number[];
+  previousTabGroupByTabId: Record<number, number>;
+  appliedAt: number;
+};
+```
+
+## First-Version Milestones
+
+1. Project scaffold: MV3, TypeScript, Vite, side panel, service worker.
+2. Tab inventory: current-window scan and filtering.
+3. Semantic extraction: injected extractor plus fallback path.
+4. LLM classifier: prompt, API call, JSON validation, error handling.
+5. Grouping apply: create tab groups, name/color groups, save undo snapshot.
+6. Undo: restore previous grouping state where possible.
+7. Settings: API endpoint/key, model, pinned tabs, grouped tabs, title/URL-only mode.
+8. QA: Edge sideload, Chrome sideload smoke test, blocked pages, 20+ tabs.
+
+## Acceptance Criteria
+
+- Extension can be loaded unpacked in Edge from `dist`.
+- Side panel opens and scans the current window.
+- Normal web pages produce semantic snapshots.
+- Restricted pages do not crash scanning.
+- LLM grouping recommendations are shown before changes are applied.
+- Applying recommendations creates native tab groups.
+- Undo restores the latest operation as closely as the extension APIs allow.
+- Code builds with TypeScript and Vite.
+- The same build is structurally compatible with Chrome.
