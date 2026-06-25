@@ -12,6 +12,7 @@ import type {
   TabSemanticSnapshot
 } from "../../lib/types";
 import { defaultSettings } from "../../lib/storage";
+import { normalizeChatCompletionsEndpoint } from "../../lib/classifier";
 import "./styles.css";
 
 type Status = "idle" | "scanning" | "applying" | "undoing" | "error";
@@ -140,6 +141,17 @@ function App() {
                 apiEndpoint: event.target.value
               })
             }
+            onBlur={(event) => {
+              const normalized = normalizeChatCompletionsEndpoint(
+                event.target.value
+              );
+              if (normalized !== event.target.value) {
+                void updateSettings({
+                  ...settings,
+                  apiEndpoint: normalized
+                });
+              }
+            }}
           />
         </label>
         <div className="toggles">

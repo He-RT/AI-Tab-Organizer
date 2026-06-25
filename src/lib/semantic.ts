@@ -106,10 +106,14 @@ export async function extractTabSnapshot(
   }
 
   try {
-    const [injectionResult] = await ext.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: collectPageSemanticsInPage
-    });
+    const [injectionResult] = await withTimeout(
+      ext.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: collectPageSemanticsInPage
+      }),
+      5_000,
+      "Page semantic extraction timed out."
+    );
 
     const page = injectionResult.result;
     if (!page) return createFallbackSnapshot(tab, "fallback");
@@ -126,5 +130,22 @@ export async function extractTabSnapshot(
     };
   } catch {
     return createFallbackSnapshot(tab, "error");
+  }
+}
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  message: string
+): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }

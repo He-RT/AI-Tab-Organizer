@@ -85,25 +85,40 @@ async function callChatCompletions(
   snapshots: TabSemanticSnapshot[],
   settings: ExtensionSettings
 ): Promise<string> {
-  const response = await fetch(settings.apiEndpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${settings.apiKey}`
-    },
-    body: JSON.stringify({
-      model: settings.model,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a precise browser tab clustering engine. Output strict JSON only."
-        },
-        { role: "user", content: createPrompt(snapshots) }
-      ],
-      temperature: 0.2
-    })
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 45_000);
+
+  let response: Response;
+  try {
+    response = await fetch(normalizeChatCompletionsEndpoint(settings.apiEndpoint), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${settings.apiKey}`
+      },
+      body: JSON.stringify({
+        model: settings.model,
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a precise browser tab clustering engine. Output strict JSON only."
+          },
+          { role: "user", content: createPrompt(snapshots) }
+        ],
+        temperature: 0.2
+      }),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("LLM request timed out after 45 seconds.");
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     throw new Error(`LLM request failed with ${response.status}`);
@@ -116,6 +131,34 @@ async function callChatCompletions(
   }
 
   return content;
+}
+
+export function normalizeChatCompletionsEndpoint(endpoint: string): string {
+  const trimmed = endpoint.trim();
+  if (!trimmed) return endpoint;
+
+  try {
+    const url = new URL(trimmed);
+    const path = url.pathname.replace(/\/+$/, "");
+
+    if (path.endsWith("/chat/completions")) return url.toString();
+
+    if (path === "" || path === "/") {
+      url.pathname = url.hostname === "api.openai.com"
+        ? "/v1/chat/completions"
+        : "/chat/completions";
+      return url.toString();
+    }
+
+    if (path.endsWith("/v1")) {
+      url.pathname = `${path}/chat/completions`;
+      return url.toString();
+    }
+
+    return url.toString();
+  } catch {
+    return trimmed;
+  }
 }
 
 function parseAndValidatePlan(
